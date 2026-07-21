@@ -55,10 +55,10 @@
                 <div class="input-group">
                     <label for="grafana-url">Paste Grafana Dashboard URL</label>
                     <div class="url-input-wrapper">
-                        <input type="text" id="grafana-url" placeholder="e.g. http://localhost:3000/d/your-dashboard-id/race?orgId=1&kiosk=1&var-race=..." value="http://localhost:3000/d/your-dashboard-id/race?orgId=1&kiosk=1&var-race=sample-race-uuid&from=2026-07-20T22:21:26.734Z&to=2026-07-20T22:42:16.656Z&timezone=browser">
+                        <input type="text" id="grafana-url" placeholder="e.g. http://localhost:3000/d/your-dashboard-id/race?orgId=1&kiosk=1&var-race=..." value="">
                         <button id="btn-generate-links" class="btn btn-primary">Generate 4 CSV Downloads</button>
                     </div>
-                    <span class="input-help">Generates 1-click download commands and direct CSV files straight from Grafana.</span>
+                    <span class="input-help">Generates direct CSV file downloads straight from Grafana.</span>
                 </div>
 
                 <!-- Generated Download Action Cards Container -->
@@ -98,15 +98,6 @@
                         <p class="panel-card-desc">Lap timing progression</p>
                         <button type="button" id="btn-download-laptimes" class="btn btn-accent btn-sm">Direct CSV Download ⬇</button>
                     </div>
-                </div>
-
-                <!-- 1-Click Command Box -->
-                <div id="command-box-container" class="command-box-card hidden">
-                    <div class="command-box-header">
-                        <h4>⚡ 1-Click Direct Downloader (Downloads all 4 CSVs into Downloads folder)</h4>
-                        <button id="btn-copy-command" class="btn btn-outline btn-sm">Copy Command</button>
-                    </div>
-                    <pre><code id="powershell-command-code">python execution/download_race_csvs.py "http://localhost:3000/d/your-dashboard-id/race?orgId=1&kiosk=1&var-race=sample-race-uuid&from=2026-07-20T22:21:26.734Z&to=2026-07-20T22:42:16.656Z&timezone=browser"</code></pre>
                 </div>
             </div>
 

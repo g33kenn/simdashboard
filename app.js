@@ -24,11 +24,8 @@ document.addEventListener('DOMContentLoaded', () => {
         btnToggleInput: document.getElementById('btn-toggle-input'),
         btnLoadSample: document.getElementById('btn-load-sample'),
         btnGenerateLinks: document.getElementById('btn-generate-links'),
-        btnCopyCommand: document.getElementById('btn-copy-command'),
         grafanaUrlInput: document.getElementById('grafana-url'),
         generatedLinksContainer: document.getElementById('generated-links-container'),
-        commandBoxContainer: document.getElementById('command-box-container'),
-        powershellCode: document.getElementById('powershell-command-code'),
         statusBanner: document.getElementById('connection-status'),
         dropzone: document.getElementById('dropzone'),
         csvFileInput: document.getElementById('csv-file-input'),
@@ -81,14 +78,6 @@ document.addEventListener('DOMContentLoaded', () => {
         handleGenerateGrafanaLinks();
     });
 
-    elements.btnCopyCommand.addEventListener('click', () => {
-        const codeText = elements.powershellCode.textContent;
-        navigator.clipboard.writeText(codeText).then(() => {
-            elements.btnCopyCommand.textContent = 'Copied!';
-            setTimeout(() => { elements.btnCopyCommand.textContent = 'Copy Command'; }, 2000);
-        });
-    });
-
     elements.toggleSyncCursor.addEventListener('change', (e) => {
         state.syncCrosshair = e.target.checked;
     });
@@ -115,8 +104,10 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.btnDownloadSpeed.addEventListener('click', () => triggerChannelDownload('speed'));
     elements.btnDownloadLaptimes.addEventListener('click', () => triggerChannelDownload('lapTimes'));
 
-    // Auto-setup on initial page load
-    handleGenerateGrafanaLinks();
+    // Auto-setup on initial page load if URL is set
+    if (elements.grafanaUrlInput.value.trim()) {
+        handleGenerateGrafanaLinks();
+    }
 
     // --------------------------------------------------------------------------
     // Tab & Drag/Drop Handling
@@ -175,14 +166,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            const cmd = `python execution/download_race_csvs.py "${rawUrl}"`;
-            elements.powershellCode.textContent = cmd;
-
             elements.generatedLinksContainer.classList.remove('hidden');
-            elements.commandBoxContainer.classList.remove('hidden');
-
-            showStatus('CSVs ready! Click any button below to download directly, or run the 1-Click command.', 'success');
-
         } catch (e) {
             showStatus('Invalid Grafana URL format.', 'error');
         }
