@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sim Racing Telemetry Analytics | Direct Grafana CSV Generator</title>
+    <meta name="description" content="High-performance GPU-accelerated sim racing telemetry dashboard for Grafana and CSV data correlation.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Chart.js & Plugins via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/hammerjs@2.0.8/hammer.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.0.1/dist/chartjs-plugin-zoom.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Header Nav -->
+        <header class="app-header">
+            <div class="brand">
+                <div class="brand-icon">🏎️</div>
+                <div class="brand-text">
+                    <h1>SimTelemetry <span>Pro</span></h1>
+                    <p class="subtitle">Multi-Stream Telemetry Analytics & Direct Grafana CSV Generator</p>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button id="btn-toggle-input" class="btn btn-secondary">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>
+                    Data Ingestion
+                </button>
+                <button id="btn-load-sample" class="btn btn-accent">
+                    ⚡ Load Demo Session
+                </button>
+            </div>
+        </header>
+
+        <!-- Ingestion Panel (Direct Grafana CSV Downloader & Direct Upload) -->
+        <section id="ingestion-section" class="card ingestion-card">
+            <div class="ingestion-tabs">
+                <button class="tab-btn active" data-tab="url-tab">Direct Grafana CSV Downloader</button>
+                <button class="tab-btn" data-tab="csv-tab">Direct CSV Upload / Drag & Drop</button>
+            </div>
+
+            <!-- Tab 1: Direct Grafana CSV Downloader -->
+            <div id="url-tab" class="tab-content active">
+                <div class="input-group">
+                    <label for="grafana-url">Paste Grafana Dashboard URL</label>
+                    <div class="url-input-wrapper">
+                        <input type="text" id="grafana-url" placeholder="e.g. http://localhost:3000/d/your-dashboard-id/race?orgId=1&kiosk=1&var-race=..." value="http://localhost:3000/d/your-dashboard-id/race?orgId=1&kiosk=1&var-race=sample-race-uuid&from=2026-07-20T22:21:26.734Z&to=2026-07-20T22:42:16.656Z&timezone=browser">
+                        <button id="btn-generate-links" class="btn btn-primary">Generate 4 CSV Downloads</button>
+                    </div>
+                    <span class="input-help">Generates 1-click download commands and direct CSV files straight from Grafana.</span>
+                </div>
+
+                <!-- Generated Download Action Cards Container -->
+                <div id="generated-links-container" class="download-links-grid hidden">
+                    <div class="panel-download-card">
+                        <div class="panel-card-title">
+                            <span class="indicator green-indicator"></span>
+                            <h4>1. Acceleration / Braking CSV</h4>
+                        </div>
+                        <p class="panel-card-desc">Throttle % and Brake pressure telemetry</p>
+                        <button type="button" id="btn-download-accel" class="btn btn-accent btn-sm">Direct CSV Download ⬇</button>
+                    </div>
+
+                    <div class="panel-download-card">
+                        <div class="panel-card-title">
+                            <span class="indicator amber-indicator"></span>
+                            <h4>2. Gear / RPM CSV</h4>
+                        </div>
+                        <p class="panel-card-desc">Engine RPM and Gear shift telemetry</p>
+                        <button type="button" id="btn-download-gear" class="btn btn-accent btn-sm">Direct CSV Download ⬇</button>
+                    </div>
+
+                    <div class="panel-download-card">
+                        <div class="panel-card-title">
+                            <span class="indicator cyan-indicator"></span>
+                            <h4>3. Vehicle Speed CSV</h4>
+                        </div>
+                        <p class="panel-card-desc">Speed trace telemetry</p>
+                        <button type="button" id="btn-download-speed" class="btn btn-accent btn-sm">Direct CSV Download ⬇</button>
+                    </div>
+
+                    <div class="panel-download-card">
+                        <div class="panel-card-title">
+                            <span class="indicator purple-indicator"></span>
+                            <h4>4. Lap Times CSV</h4>
+                        </div>
+                        <p class="panel-card-desc">Lap timing progression</p>
+                        <button type="button" id="btn-download-laptimes" class="btn btn-accent btn-sm">Direct CSV Download ⬇</button>
+                    </div>
+                </div>
+
+                <!-- 1-Click Command Box -->
+                <div id="command-box-container" class="command-box-card hidden">
+                    <div class="command-box-header">
+                        <h4>⚡ 1-Click Direct Downloader (Downloads all 4 CSVs into Downloads folder)</h4>
+                        <button id="btn-copy-command" class="btn btn-outline btn-sm">Copy Command</button>
+                    </div>
+                    <pre><code id="powershell-command-code">python execution/download_race_csvs.py "http://localhost:3000/d/your-dashboard-id/race?orgId=1&kiosk=1&var-race=sample-race-uuid&from=2026-07-20T22:21:26.734Z&to=2026-07-20T22:42:16.656Z&timezone=browser"</code></pre>
+                </div>
+            </div>
+
+            <!-- Tab 2: Direct CSV Upload -->
+            <div id="csv-tab" class="tab-content">
+                <div id="dropzone" class="dropzone">
+                    <div class="dropzone-icon">📁</div>
+                    <h3>Drag & Drop Grafana Export CSV Files</h3>
+                    <p>Drop all 4 CSVs (<em>Acceleration / Braking</em>, <em>Gear / RPM</em>, <em>Speed</em>, <em>Lap Times</em>)</p>
+                    <input type="file" id="csv-file-input" multiple accept=".csv" class="file-input">
+                    <button class="btn btn-outline" onclick="document.getElementById('csv-file-input').click()">Browse Files</button>
+                </div>
+                <div id="uploaded-files-status" class="files-status-grid"></div>
+            </div>
+
+            <div id="connection-status" class="status-banner hidden"></div>
+        </section>
+
+        <!-- Session Metadata Banner -->
+        <section id="session-summary" class="session-summary-grid hidden">
+            <div class="stat-card">
+                <div class="stat-label">Session Source</div>
+                <div class="stat-value highlight-text" id="stat-race-id">--</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Total Data Points</div>
+                <div class="stat-value" id="stat-data-points">0</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Top Speed</div>
+                <div class="stat-value text-cyan" id="stat-top-speed">-- km/h</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Max RPM</div>
+                <div class="stat-value text-amber" id="stat-max-rpm">-- RPM</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Peak Braking</div>
+                <div class="stat-value text-red" id="stat-peak-braking">--%</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Time Span</div>
+                <div class="stat-value" id="stat-duration">--:--</div>
+            </div>
+        </section>
+
+        <!-- Telemetry & Analysis Dashboard Layout -->
+        <main id="dashboard-content" class="dashboard-main hidden">
+            <!-- Controls Bar -->
+            <div class="controls-bar card">
+                <div class="control-group toggle-group">
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="toggle-sync-cursor" checked>
+                        <span class="slider"></span>
+                    </label>
+                    <span class="toggle-label">Sync Crosshairs</span>
+                </div>
+
+                <div class="control-group toggle-group">
+                    <label class="toggle-switch">
+                        <input type="checkbox" id="toggle-decimation" checked>
+                        <span class="slider"></span>
+                    </label>
+                    <span class="toggle-label">GPU Decimation (60fps)</span>
+                </div>
+
+                <div class="control-group zoom-controls">
+                    <button id="btn-zoom-in" class="btn btn-sm btn-outline" title="Zoom In Telemetry">🔍 +</button>
+                    <button id="btn-zoom-out" class="btn btn-sm btn-outline" title="Zoom Out Telemetry">🔍 -</button>
+                    <button id="btn-reset-zoom" class="btn btn-sm btn-accent" title="Reset Telemetry Zoom to 100%">🔄 Reset Zoom</button>
+                </div>
+            </div>
+
+            <!-- Deep Telemetry Charts Stack -->
+            <div class="charts-container">
+                <!-- Speed Chart -->
+                <div class="chart-card card">
+                    <div class="chart-header">
+                        <div class="chart-title">
+                            <span class="indicator cyan-indicator"></span>
+                            <h3>Vehicle Speed (km/h)</h3>
+                        </div>
+                        <div class="chart-scrub-val" id="val-speed">-- km/h</div>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-speed"></canvas>
+                    </div>
+                </div>
+
+                <!-- Throttle & Braking Chart -->
+                <div class="chart-card card">
+                    <div class="chart-header">
+                        <div class="chart-title">
+                            <span class="indicator green-indicator"></span>
+                            <span class="indicator red-indicator"></span>
+                            <h3>Throttle (%) & Braking (%)</h3>
+                        </div>
+                        <div class="chart-scrub-val">
+                            <span id="val-accel" class="text-green">T: --%</span> | 
+                            <span id="val-brake" class="text-red">B: --%</span>
+                        </div>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-accel-brake"></canvas>
+                    </div>
+                </div>
+
+                <!-- Gear & RPM Chart -->
+                <div class="chart-card card">
+                    <div class="chart-header">
+                        <div class="chart-title">
+                            <span class="indicator amber-indicator"></span>
+                            <h3>Engine RPM & Gear</h3>
+                        </div>
+                        <div class="chart-scrub-val">
+                            <span id="val-gear" class="text-white">Gear: --</span> | 
+                            <span id="val-rpm" class="text-amber">-- RPM</span>
+                        </div>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-gear-rpm"></canvas>
+                    </div>
+                </div>
+
+                <!-- Lap Times -->
+                <div class="chart-card card">
+                    <div class="chart-header">
+                        <div class="chart-title">
+                            <span class="indicator purple-indicator"></span>
+                            <h3>Lap Times</h3>
+                        </div>
+                        <div class="chart-scrub-val" id="val-laptime">--</div>
+                    </div>
+                    <div class="chart-wrapper">
+                        <canvas id="chart-laptimes"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Deep Driver Telemetry Metrics Table -->
+            <section class="analysis-section card">
+                <div class="section-header">
+                    <h2>📊 Session Telemetry Channel Summary</h2>
+                    <p>Calculated stats from ingested datasets</p>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="telemetry-table" id="metrics-table">
+                        <thead>
+                            <tr>
+                                <th>Channel Metric</th>
+                                <th>Minimum</th>
+                                <th>Maximum</th>
+                                <th>Average</th>
+                                <th>Status / Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Dynamically populated by app.js -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# 3-Layer Architecture Intermediates & Secret files
+.tmp/
+.env
+credentials.json
+token.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
