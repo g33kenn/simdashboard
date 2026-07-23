@@ -42,7 +42,7 @@ def download_csvs(grafana_url, output_dir=None):
         {
             "filename": f"Acceleration _ Braking-data-{race_id[:8]}.csv",
             "headers": ["created_at", "Acceleration", "Braking"],
-            "sql": f"SELECT created_at, accel / 255.0 as \"Acceleration\", brake / 255.0 as \"Braking\" FROM points WHERE race = '{race_id}' ORDER BY created_at ASC"
+            "sql": f"SELECT created_at, accel / 255.0 * 100 as \"Acceleration\", brake / 255.0 * 100 as \"Braking\" FROM points WHERE race = '{race_id}' ORDER BY created_at ASC"
         },
         {
             "filename": f"Gear _ RPM-data-{race_id[:8]}.csv",

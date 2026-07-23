@@ -22,7 +22,7 @@ class CORSProxyHandler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type, X-Grafana-Target, X-Grafana-Url')
         super().end_headers()
 
     def do_OPTIONS(self):
@@ -34,9 +34,21 @@ class CORSProxyHandler(http.server.SimpleHTTPRequestHandler):
             content_length = int(self.headers.get('Content-Length', 0))
             post_data = self.rfile.read(content_length)
 
-            grafana_url = os.environ.get('GRAFANA_URL', 'http://localhost:3000/api/ds/query')
+            target = self.headers.get('X-Grafana-Target') or self.headers.get('X-Grafana-Url')
+            if not target:
+                parsed_path = urllib.parse.urlparse(self.path)
+                query_params = urllib.parse.parse_qs(parsed_path.query)
+                if 'target' in query_params:
+                    target = query_params['target'][0]
+
+            if target:
+                p = urllib.parse.urlparse(target)
+                target_url = f"{p.scheme}://{p.netloc}/api/ds/query"
+            else:
+                target_url = os.environ.get('GRAFANA_URL', 'http://192.168.18.10:3000/api/ds/query')
+
             req = urllib.request.Request(
-                grafana_url,
+                target_url,
                 data=post_data,
                 headers={'Content-Type': 'application/json'}
             )
@@ -62,7 +74,11 @@ if __name__ == '__main__':
     print(f"[OK] Serving files from: {DIRECTORY}")
     print(f"[OK] Grafana CORS Proxy enabled at http://localhost:{PORT}/api/ds/query\n")
     
-    with socketserver.TCPServer(("", PORT), CORSProxyHandler) as httpd:
+    class ThreadingServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+        daemon_threads = True
+        allow_reuse_address = True
+
+    with ThreadingServer(("", PORT), CORSProxyHandler) as httpd:
         try:
             httpd.serve_forever()
         except KeyboardInterrupt:

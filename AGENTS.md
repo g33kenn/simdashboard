@@ -44,6 +44,25 @@ Errors are learning opportunities. When something breaks:
 - `.env` - Environment variables and API keys
 - `credentials.json`, `token.json` - Google OAuth credentials (required files, in `.gitignore`)
 **Key principle:** Local files are only for processing. Deliverables live in cloud services (Google Sheets, Slides, etc.) where the user can access them. Everything in `.tmp/` can be deleted and regenerated.
+
+## Project Knowledge & Memory (SimTelemetry Pro)
+- **Application Goal**: High-performance sim racing telemetry correlation and visualization web app.
+- **Directives (Layer 1)**:
+  - `directives/fetch_grafana_telemetry.md`: Downloading race telemetry CSVs via Grafana SQL query endpoint.
+  - `directives/run_local_dashboard_server.md`: Running local HTTP server & CORS proxy on port 8080.
+- **Execution Scripts (Layer 3)**:
+  - `execution/download_race_csvs.py`: CLI python tool for querying Grafana API PostgreSQL endpoint and writing CSVs.
+  - `execution/server.py`: Local web server & CORS proxy for Grafana queries (`POST /api/ds/query`).
+- **Telemetry Channels**:
+  1. `Acceleration _ Braking-data-*.csv`: `created_at`, `Acceleration`, `Braking`
+  2. `Gear _ RPM-data-*.csv`: `created_at`, `Gear`, `RPM`
+  3. `Speed-data-*.csv`: `Speed`, `created_at`
+  4. `Lap Times-data-*.csv`: `Lap`, `Time`
+- **Data Ingestion**:
+  - Direct Grafana URL Generator: Extracts `var-race` (UUID), `from`, and `to` from Grafana URLs, triggers browser download buttons for all 4 telemetry channels.
+  - Direct CSV Upload: Drag & Drop ingestion parsed with PapaParse.
+- **Visuals**: Chart.js 4.4 Canvas decimation, synchronized crosshairs, lap comparison overlay.
+
 ## Summary
 You sit between human intent (directives) and deterministic execution (Python scripts). Read instructions, make decisions, call tools, handle errors, continuously improve the system.
 Be pragmatic. Be reliable. Self-anneal.

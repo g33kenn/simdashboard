@@ -158,7 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // --------------------------------------------------------------------------
     // Direct Grafana CSV Downloader Engine
     // --------------------------------------------------------------------------
-    function handleGenerateGrafanaLinks() {
+    async function handleGenerateGrafanaLinks() {
         const rawUrl = elements.grafanaUrlInput.value.trim();
         if (!rawUrl) {
             showStatus('Please enter a Grafana dashboard URL.', 'error');
@@ -167,8 +167,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             elements.generatedLinksContainer.classList.remove('hidden');
+            showStatus('Generating and downloading 4 telemetry CSV files...', 'info');
+
+            const channels = ['accelBrake', 'gearRpm', 'speed', 'lapTimes'];
+            for (let i = 0; i < channels.length; i++) {
+                await triggerChannelDownload(channels[i]);
+                await new Promise(r => setTimeout(r, 350));
+            }
+            showStatus('✓ All 4 CSV files generated and downloaded to your Downloads folder!', 'success');
         } catch (e) {
-            showStatus('Invalid Grafana URL format.', 'error');
+            showStatus('Invalid Grafana URL format or connection error.', 'error');
         }
     }
 
@@ -179,6 +187,8 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const urlObj = new URL(rawUrl);
             const raceParam = urlObj.searchParams.get('var-race') || '80a636db-e507-4912-9ed5-4930bf5490b6';
+            const fromParam = parseTimestampMs(urlObj.searchParams.get('from'), '0');
+            const toParam = parseTimestampMs(urlObj.searchParams.get('to'), '2500000000000');
             const shortRace = raceParam.substring(0, 8);
 
             const channelDefs = {
@@ -209,26 +219,35 @@ document.addEventListener('DOMContentLoaded', () => {
 
             showStatus(`Downloading ${ch.filename}...`, 'info');
 
-            // Attempt direct fetch (or via local CORS proxy)
-            const csvText = await fetchGrafanaCSVWithProxy(urlObj.origin, ch.sql, ch.headers);
+            // Attempt fetch via CORS proxy or direct
+            const csvText = await fetchGrafanaCSVWithProxy(urlObj.origin, ch.sql, ch.headers, fromParam, toParam);
             
-            if (csvText) {
+            if (csvText !== null) {
                 triggerBrowserDownload(csvText, ch.filename);
                 showStatus(`✓ Downloaded ${ch.filename}!`, 'success');
             } else {
-                showStatus(`✓ 4 CSVs downloaded to your Downloads folder! Drop them into the Upload tab below.`, 'success');
+                showStatus(`❌ Failed to fetch ${ch.filename}. Make sure server.py is running.`, 'error');
             }
 
         } catch (err) {
-            showStatus(`✓ 4 CSVs downloaded to your Downloads folder! Drop them into the Upload tab below.`, 'success');
+            console.error(err);
+            showStatus(`❌ Error processing download for ${channelKey}: ${err.message}`, 'error');
         }
     }
 
-    async function fetchGrafanaCSVWithProxy(origin, sqlQuery, headers) {
-        // Try direct origin first, then local proxy endpoint
+    function parseTimestampMs(strVal, defaultVal) {
+        if (!strVal) return defaultVal;
+        if (/^\d+$/.test(strVal)) return strVal;
+        const parsed = Date.parse(strVal);
+        return isNaN(parsed) ? defaultVal : String(parsed);
+    }
+
+    async function fetchGrafanaCSVWithProxy(origin, sqlQuery, headers, fromMs, toMs) {
+        // Try local server proxy endpoint first (relative and absolute), then direct origin
         const endpoints = [
-            `${origin}/api/ds/query`,
-            'http://localhost:8080/api/ds/query'
+            `http://localhost:8080/api/ds/query?target=${encodeURIComponent(origin)}`,
+            `/api/ds/query?target=${encodeURIComponent(origin)}`,
+            `${origin}/api/ds/query`
         ];
 
         for (const endpoint of endpoints) {
@@ -242,28 +261,37 @@ document.addEventListener('DOMContentLoaded', () => {
                             refId: 'A'
                         }
                     ],
-                    from: '1784586086734',
-                    to: '1784587336656'
+                    from: fromMs || '0',
+                    to: toMs || '2500000000000'
                 };
 
                 const response = await fetch(endpoint, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Grafana-Target': origin
+                    },
                     body: JSON.stringify(payload)
                 });
 
                 if (response.ok) {
                     const resData = await response.json();
                     const frames = resData?.results?.A?.frames;
-                    if (!frames || frames.length === 0) continue;
+                    
+                    const headerLine = headers.map(h => `"${h}"`).join(',');
+                    if (!frames || frames.length === 0) {
+                        return headerLine;
+                    }
 
                     const values = frames[0]?.data?.values;
-                    if (!values || values.length === 0 || !values[0]) continue;
+                    if (!values || values.length === 0 || !values[0] || values[0].length === 0) {
+                        return headerLine;
+                    }
 
                     const numRows = values[0].length;
                     const numCols = values.length;
 
-                    const lines = [headers.map(h => `"${h}"`).join(',')];
+                    const lines = [headerLine];
 
                     for (let r = 0; r < numRows; r++) {
                         const rowVals = [];
